@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Happy Birthday, Bestie</title>
+    <style>
+        :root {
+            --bg-color: #0b0813;
+            --card-bg: rgba(20, 16, 33, 0.6);
+            --border-color: rgba(255, 255, 255, 0.08);
+            --accent-primary: #ff5e97;
+            --accent-secondary: #a154f2;
+            --accent-glow: rgba(161, 84, 242, 0.4);
+            --text-main: #f3f1f6;
+            --text-muted: #aaa6b9;
+            --font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            font-family: var(--font-family);
+            overflow-x: hidden;
+            min-height: 100vh;
+        }
+
+        /* Ambient Canvas Background */
+        #particle-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        /* Main Container */
+        .app-container {
+            position: relative;
+            z-index: 2;
+            width: 100%;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* Glassmorphic Panel Styles */
+        .glass-panel {
+            background: var(--card-bg);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--border-color);
+            border-radius: 24px;
+            padding: 40px;
+            width: 100%;
+            max-width: 600px;
+            text-align: center;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5), 
+                        0 0 50px var(--accent-glow);
+            transition: all 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        /* Landing / Lock Screen */
+        .screen {
+            display: none;
+            opacity: 0;
+            transform: scale(0.95);
+            transition: opacity 0.8s ease, transform 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .screen.active {
+            display: block;
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, #fff 30%, var(--accent-primary) 70%, var(--accent-secondary) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 15px;
+            letter-spacing: -0.03em;
+        }
+
+        p {
+            color: var(--text-muted);
+            font-size: 1.05rem;
+            line-height: 1.6;
+            margin-bottom: 30px;
+        }
+
+        /* Interactive Buttons */
+        .btn {
+            background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+            color: #fff;
+            border: none;
+            padding: 14px 28px;
+            font-size: 1rem;
+            font-weight: 600;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.3s;
+            box-shadow: 0 8px 20px rgba(161, 84, 242, 0.3);
+            outline: none;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 12px 25px rgba(161, 84, 242, 0.5);
+        }
+
+        .btn:active {
+            transform: translateY(1px);
+        }
+
+        /* Navigation or Step Indicators */
+        .navigation {
+            display: flex;
+            gap: 10px;
+            margin-top: 30px;
+            justify-content: center;
+        }
+
+        .nav-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.2);
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+
+        .nav-dot.active {
+            background: var(--accent-primary);
+            box-shadow: 0 0 8px var(--accent-primary);
+        }
+
+        /* Memory Deck (Interactive Cards) */
+        .memory-deck {
+            position: relative;
+            height: 250px;
+            margin: 30px 0;
+            perspective: 1000px;
+        }
+
+        .memory-card {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            top: 0;
+            left: 0;
+            border-radius: 16px;
+            padding: 25px;
+            background: rgba(30, 24, 48, 0.95);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            transition: transform 0.6s cubic-bezier(0.23, 1, 0.32, 1), opacity 0.6s;
+            pointer-events: none;
+            opacity: 0;
+            transform: rotateY(15deg) translateZ(-50px) scale(0.9);
+        }
+
+        .memory-card.active {
+            pointer-events: auto;
+            opacity: 1;
+            transform: rotateY(0deg) translateZ(0) scale(1);
+            z-index: 2;
+        }
+
+        .memory-card.prev {
+            transform: translateX(-110%) rotateY(-20deg);
+            opacity: 0;
+        }
+
+        .memory-card h3 {
+            color: var(--accent-primary);
+            margin-bottom: 10px;
+            font-size: 1.4rem;
+        }
+
+        /* SVG Interactive Cake styling */
+        .cake-container {
+            margin: 30px auto;
+            width: 200px;
+            height: 200px;
+            position: relative;
+            cursor: pointer;
+        }
+
+        .candle-flame {
+            transform-origin: center bottom;
+            animation: flicker 1.5s ease-in-out infinite alternate;
+            cursor: pointer;
+            transition: opacity 0.4s ease;
+        }
+
+        .candle-flame.blown-out {
+            opacity: 0 !important;
+            pointer-events: none;
+        }
+
+        @keyframes flicker {
+            0% { transform: scale(1) rotate(-1deg); filter: drop-shadow(0 0 4px #ffbc40); }
+            50% { transform: scale(1.05) rotate(1.5deg); filter: drop-shadow(0 0 8px #ff7b00); }
+            100% { transform: scale(0.95) rotate(-0.5deg); filter: drop-shadow(0 0 5px #ffbc40); }
+        }
+
+        /* Wish Generator style */
+        .wish-display {
+            min-height: 80px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 20px 0;
+            font-style: italic;
+            color: #e0dbec;
+            transition: opacity 0.3s ease;
+        }
+
+        /* Sound Control */
+        .audio-control {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            z-index: 10;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--border-color);
+            padding: 10px;
+            border-radius: 50%;
+            cursor: pointer;
+            width: 44px;
+            height: 44px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-muted);
+            transition: all 0.3s;
+        }
+
+        .audio-control:hover {
+            color: #fff;
+            background: rgba(255, 255, 255, 0.1);
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Background Animation Canvas -->
+    <canvas id="particle-canvas"></canvas>
+
+    <div class="app-container">
+
+        <!-- SCREEN 1: Welcome & Lock -->
+        <div class="glass-panel screen active" id="screen-entrance">
+            <h1>A Special Message</h1>
+            <p>Hey there. I crafted this virtual space specifically for you to celebrate another year of your incredible presence in this world. Ready to step inside?</p>
+            <button class="btn" id="btn-unlock">Enter Experience</button>
+        </div>
+
+        <!-- SCREEN 2: Memory Gallery -->
+        <div class="glass-panel screen" id="screen-memories">
+            <h1>To My Best Friend</h1>
+            <p>Through every chapter and spontaneous adventure, thank you for being the constant anchor. Here are a few things I cherish about you:</p>
+            
+            <div class="memory-deck" id="memory-deck">
+                <div class="memory-card active">
+                    <h3>Your Spark</h3>
+                    <p>No matter the room, your energy lifts everyone up instantly. Your laughter is genuinely contagious.</p>
+                </div>
+                <div class="memory-card">
+                    <h3>Unwavering Support</h3>
+                    <p>You have been there during the quiet, challenging moments just as much as the triumphs. That loyalty is rare.</p>
+                </div>
+                <div class="memory-card">
+                    <h3>The Adventures</h3>
+                    <p>From late-night deep conversations to unplanned detours, the best memories of my year always involve you.</p>
+                </div>
+            </div>
+
+            <button class="btn" id="btn-next-memory">Next Reflection</button>
+
+            <div class="navigation">
+                <div class="nav-dot active" data-index="0"></div>
+                <div class="nav-dot" data-index="1"></div>
+                <div class="nav-dot" data-index="2"></div>
+            </div>
+        </div>
+
+        <!-- SCREEN 3: The Virtual Cake -->
+        <div class="glass-panel screen" id="screen-cake">
+            <h1>Make a Wish</h1>
+            <p>No birthday celebration is complete without a cake. Click on the candle flames to blow them out and make your wish.</p>
+            
+            <div class="cake-container" id="interactive-cake">
+                <svg viewBox="0 0 200 200" width="100%" height="100%">
+                    <!-- Cake Plate -->
+                    <ellipse cx="100" cy="170" rx="80" ry="15" fill="#2d2244" />
+                    <!-- Cake Base -->
+                    <path d="M 30,120 L 30,160 Q 100,180 170,160 L 170,120 Z" fill="#4d2f63" />
+                    <!-- Cake Layer Glow Line -->
+                    <path d="M 30,140 Q 100,155 170,140" fill="none" stroke="#ff5e97" stroke-width="3" opacity="0.8" />
+                    <!-- Cake Top -->
+                    <ellipse cx="100" cy="120" rx="70" ry="20" fill="#6c4084" />
+                    <!-- Frosting Drops -->
+                    <path d="M 30,120 Q 40,135 50,123 Q 65,140 80,123 Q 100,142 120,123 Q 140,138 150,122 Q 162,132 170,120 Q 170,122 170,122 Z" fill="#ff5e97" />
+                    
+                    <!-- Candle 1 -->
+                    <rect x="75" y="70" width="8" height="35" rx="3" fill="#a154f2" />
+                    <!-- Candle 1 Flame -->
+                    <path class="candle-flame" id="flame-1" d="M 79,45 Q 85,60 79,68 Q 73,60 79,45 Z" fill="url(#flame-grad)" />
+
+                    <!-- Candle 2 -->
+                    <rect x="117" y="70" width="8" height="35" rx="3" fill="#a154f2" />
+                    <!-- Candle 2 Flame -->
+                    <path class="candle-flame" id="flame-2" d="M 121,45 Q 127,60 121,68 Q 115,60 121,45 Z" fill="url(#flame-grad)" />
+
+                    <!-- Gradients -->
+                    <defs>
+                        <linearGradient id="flame-grad" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stop-color="#fffb00" />
+                            <stop offset="50%" stop-color="#ff7b00" />
+                            <stop offset="100%" stop-color="#ff0000" />
+                        </linearGradient>
+                    </defs>
+                </svg>
+            </div>
+
+            <button class="btn" id="btn-to-wishes" style="display: none;">Continue</button>
+        </div>
+
+        <!-- SCREEN 4: Generative Wishes -->
+        <div class="glass-panel screen" id="screen-wishes">
+            <h1>A Wish for Your Year</h1>
+            <p>Press the generator to reveal a personalized mini-wish for your upcoming year of life.</p>
+            
+            <div class="wish-display" id="wish-display">
+                "Click the button below to draw an inspiration..."
+            </div>
+
+            <button class="btn" id="btn-generate-wish">Generate Wish</button>
+        </div>
+
+    </div>
+
+    <!-- Audio Control Panel -->
+    <div class="audio-control" id="audio-toggle" title="Toggle Sound">
+        <svg id="speaker-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+            <!-- Muted state initially represented -->
+            <line x1="1" y1="1" x2="23" y2="23"></line>
+            <path d="M9 9v6H5v-6h4zm6-4v14l-6-5v-4l6-5z"></path>
+        </svg>
+    </div>
+
+    <script>
+        /* Modern 2026 Interactive Logic & Ambient Sound System */
+
+        // Screen States System
+        const screens = ['screen-entrance', 'screen-memories', 'screen-cake', 'screen-wishes'];
+        let currentScreenIndex = 0;
+
+        function navigateToScreen(index) {
+            const currentId = screens[currentScreenIndex];
+            const nextId = screens[index];
+            
+            const currentEl = document.getElementById(currentId);
+            const nextEl = document.getElementById(nextId);
+
+            currentEl.style.opacity = '0';
+            currentEl.style.transform = 'scale(0.95)';
+            
+            setTimeout(() => {
+                currentEl.classList.remove('active');
+                nextEl.classList.add('active');
+                // Force layout reflow
+                nextEl.offsetHeight; 
+                nextEl.style.opacity = '1';
+                nextEl.style.transform = 'scale(1)';
+            }, 400);
+
+            currentScreenIndex = index;
+        }
+
+        // Particle System Canvas
+        const canvas = document.getElementById('particle-canvas');
+        const ctx = canvas.getContext('2d');
+        let particles = [];
+        let width = canvas.width = window.innerWidth;
+        let height = canvas.height = window.innerHeight;
+
+        window.addEventListener('resize', () => {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+        });
+
+        class Particle {
+            constructor() {
+                this.reset();
+            }
+            reset() {
+                this.x = Math.random() * width;
+                this.y = Math.random() * height + height;
+                this.size = Math.random() * 2.5 + 0.5;
+                this.speedY = -(Math.random() * 0.8 + 0.2);
+                this.speedX = Math.random() * 0.4 - 0.2;
+                this.alpha = Math.random() * 0.5 + 0.1;
+                this.color = Math.random() > 0.5 ? '161, 84, 242' : '255, 94, 151'; // Theme accent colors
+            }
+            update() {
+                this.y += this.speedY;
+                this.x += this.speedX;
+                if (this.y < 0) {
+                    this.reset();
+                }
+            }
+            draw() {
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(${this.color}, ${this.alpha})`;
+                ctx.shadowBlur = 10;
+                ctx.shadowColor = `rgb(${this.color})`;
+                ctx.fill();
+                ctx.shadowBlur = 0; // Reset shadow for efficiency
+            }
+        }
+
+        function initParticles() {
+            const particleCount = Math.floor((width * height) / 15000);
+            for (let i = 0; i < particleCount; i++) {
+                particles.push(new Particle());
+            }
+        }
+
+        function animate() {
+            ctx.clearRect(0, 0, width, height);
+            particles.forEach(p => {
+                p.update();
+                p.draw();
+            });
+            requestAnimationFrame(animate);
+        }
+
+        initParticles();
+        animate();
+
+        // Audio System (Synthesized Ambient Web Audio API to avoid external asset dependency)
+        let audioCtx = null;
+        let ambientOsc = null;
+        let gainNode = null;
+        let isMuted = true;
+
+        function initAudio() {
+            if (audioCtx) return;
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            
+            // Warm base pad
+            ambientOsc = audioCtx.createOscillator();
+            const filter = audioCtx.createBiquadFilter();
+            gainNode = audioCtx.createGain();
+
+            ambientOsc.type = 'triangle';
+            ambientOsc.frequency.setValueAtTime(110, audioCtx.currentTime); // Low A note
+
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(300, audioCtx.currentTime);
+
+            gainNode.gain.setValueAtTime(0, audioCtx.currentTime); // Start silent
+
+            ambientOsc.connect(filter);
+            filter.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+
+            ambientOsc.start();
+        }
+
+        function playChime(freq) {
+            if (!audioCtx || isMuted) return;
+            const osc = audioCtx.createOscillator();
+            const chimeGain = audioCtx.createGain();
+            
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            
+            chimeGain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+            chimeGain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 2.0);
+            
+            osc.connect(chimeGain);
+            chimeGain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + 2.0);
+        }
+
+        function toggleSound() {
+            initAudio();
+            const speakerIcon = document.getElementById('speaker-icon');
+            
+            if (isMuted) {
+                // Fade in ambient pad
+                gainNode.gain.linearRampToValueAtTime(0.3, audioCtx.currentTime + 1.5);
+                isMuted = false;
+                speakerIcon.innerHTML = `
+                    <path d="M11 5L6 9H2v6h4l5 4V5z"></path>
+                    <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                    <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+                `;
+                playChime(440); // A4 welcoming chime
+            } else {
+                // Fade out ambient pad
+                gainNode.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 0.5);
+                isMuted = true;
+                speakerIcon.innerHTML = `
+                    <line x1="1" y1="1" x2="23" y2="23"></line>
+                    <path d="M9 9v6H5v-6h4zm6-4v14l-6-5v-4l6-5z"></path>
+                `;
+            }
+        }
+
+        document.getElementById('audio-toggle').addEventListener('click', toggleSound);
+
+        // SCREEN 1 -> SCREEN 2 Navigation
+        document.getElementById('btn-unlock').addEventListener('click', () => {
+            initAudio();
+            if (isMuted) {
+                toggleSound(); // Auto play warm soundscape upon entering
+            }
+            navigateToScreen(1);
+        });
+
+        // SCREEN 2: Memories deck interactive logic
+        const cards = document.querySelectorAll('.memory-card');
+        const dots = document.querySelectorAll('.nav-dot');
+        let activeCardIndex = 0;
+
+        function updateMemoryDeck(targetIndex) {
+            cards.forEach((card, index) => {
+                card.classList.remove('active', 'prev');
+                if (index === targetIndex) {
+                    card.classList.add('active');
+                } else if (index < targetIndex) {
+                    card.classList.add('prev');
+                }
+            });
+
+            dots.forEach((dot, index) => {
+                dot.classList.toggle('active', index === targetIndex);
+            });
+
+            activeCardIndex = targetIndex;
+            playChime(330 + activeCardIndex * 55); // Gentle melodic feedback
+        }
+
+        document.getElementById('btn-next-memory').addEventListener('click', () => {
+            if (activeCardIndex < cards.length - 1) {
+                updateMemoryDeck(activeCardIndex + 1);
+            } else {
+                // If reached end, transition to cake screen
+                navigateToScreen(2);
+            }
+        });
+
+        dots.forEach(dot => {
+            dot.addEventListener('click', (e) => {
+                const target = parseInt(e.target.getAttribute('data-index'));
+                updateMemoryDeck(target);
+            });
+        });
+
+        // SCREEN 3: Cake & Flame Extinguishing Logic
+        const flames = document.querySelectorAll('.candle-flame');
+        const continueBtn = document.getElementById('btn-to-wishes');
+        let blownOutCount = 0;
+
+        flames.forEach(flame => {
+            flame.addEventListener('click', (e) => {
+                if (!flame.classList.contains('blown-out')) {
+                    flame.classList.add('blown-out');
+                    blownOutCount++;
+                    playChime(880 - (blownOutCount * 110)); // Synthesize a playful sparkling "poof" sound frequency
+                    
+                    if (blownOutCount === flames.length) {
+                        setTimeout(() => {
+                            continueBtn.style.display = 'inline-block';
+                            continueBtn.style.opacity = '0';
+                            continueBtn.offsetHeight; // layout reflow
+                            continueBtn.style.transition = 'opacity 0.5s ease';
+                            continueBtn.style.opacity = '1';
+                        }, 500);
+                    }
+                }
+            });
+        });
+
+        continueBtn.addEventListener('click', () => {
+            navigateToScreen(3);
+        });
+
+        // SCREEN 4: Wish Generator Logic
+        const wishes = [
+            "May your next chapter bring you closer to your boldest creative visions.",
+            "Wishing you quiet, peaceful mornings followed by days full of intense joy and alignment.",
+            "May you encounter serendipitous opportunities that match your brilliant capacity.",
+            "I wish you deep rest, zero unnecessary anxieties, and laughter that leaves you breathless.",
+            "May your energy draw in the perfect rooms and people that appreciate the raw light you carry.",
+            "Here's to a year where complex challenges transform into your most beautiful self-discoveries."
+        ];
+
+        const wishDisplay = document.getElementById('wish-display');
+        const generateBtn = document.getElementById('btn-generate-wish');
+
+        generateBtn.addEventListener('click', () => {
+            wishDisplay.style.opacity = '0';
+            playChime(554.37); // C#5 chime
+            
+            setTimeout(() => {
+                const randomIndex = Math.floor(Math.random() * wishes.length);
+                wishDisplay.innerText = `"${wishes[randomIndex]}"`;
+                wishDisplay.style.opacity = '1';
+            }, 300);
+        });
+    </script>
+</body>
+</html>
